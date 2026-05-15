@@ -2,40 +2,201 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
-    <title>Chatbot RAG - Consulta tus documentos</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>CardChat RAG - Asistente Inteligente</title>
     <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body>
-    <div class="chat-container">
-        <div class="chat-header">
-            <h1>📄 Chatbot RAG</h1>
-            <p>Pregunta sobre tus documentos</p>
-            <button id="clearChatBtn" class="clear-btn">🗑️ Limpiar historial</button>
-        </div>
+    <div class="app">
+        <!-- Sidebar flotante tipo tarjeta -->
+        <aside class="sidebar glass-card" id="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <div class="logo-icon">
+                        <i class="fas fa-robot"></i>
+                    </div>
+                    <div class="logo-text">
+                        <h2>CardChat RAG</h2>
+                        <span>Document Intelligence</span>
+                    </div>
+                </div>
+                <button id="newChatBtn" class="new-chat-btn">
+                    <i class="fas fa-plus"></i>
+                    <span>Nuevo chat</span>
+                </button>
+            </div>
 
-        <div class="chat-messages" id="chatMessages">
-            <div class="message bot">
-                <div class="message-content">
-                    👋 ¡Hola! Soy tu asistente. Puedo responder preguntas basadas en los documentos que has cargado.
+            <div class="sidebar-history">
+                <div class="history-header">
+                    <i class="fas fa-history"></i>
+                    <span>Conversaciones recientes</span>
+                </div>
+                <div id="historyList" class="history-list">
+                    <div class="history-empty">
+                        <i class="fas fa-comments"></i>
+                        <p>No hay conversaciones</p>
+                    </div>
                 </div>
             </div>
-        </div>
 
-        <div class="chat-input-container">
-            <textarea 
-                id="questionInput" 
-                placeholder="Escribe tu pregunta aquí..." 
-                rows="2"
-                aria-label="Pregunta"
-            ></textarea>
-            <button id="sendBtn" class="send-btn">
-                📤 Enviar
-            </button>
-        </div>
+            <div class="sidebar-footer">
+                <div class="status-card">
+                    <div class="status-dot" id="statusDot"></div>
+                    <div class="status-info">
+                        <span class="status-label">Estado del sistema</span>
+                        <span class="status-text" id="statusText">Conectando...</span>
+                    </div>
+                    <i class="fas fa-database"></i>
+                </div>
+            </div>
+        </aside>
 
-        <div class="status" id="status">
-            ✅ Listo para preguntar
+        <!-- Botón para móvil -->
+        <button id="mobileMenuToggle" class="mobile-toggle glass-card">
+            <i class="fas fa-bars"></i>
+        </button>
+
+        <!-- Main content -->
+        <main class="main-content">
+            <!-- Header flotante -->
+            <div class="content-header glass-card">
+                <div class="header-left">
+                    <div class="info-badge">
+                        <i class="fas fa-graduation-cap"></i>
+                        <span>Modo RAG Activo</span>
+                    </div>
+                    <div class="doc-badge">
+                        <i class="fas fa-file-alt"></i>
+                        <span>Documentos cargados</span>
+                    </div>
+                </div>
+                <div class="header-right">
+                    <button id="clearChatBtn" class="icon-btn" title="Limpiar conversación">
+                        <i class="fas fa-trash-alt"></i>
+                    </button>
+                    <button id="settingsBtn" class="icon-btn" title="Información">
+                        <i class="fas fa-info-circle"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Área de tarjetas de mensajes -->
+            <div class="messages-container" id="messagesContainer">
+                <div class="messages" id="messages">
+                    <!-- Tarjeta de bienvenida -->
+                    <div class="message-card assistant-card">
+                        <div class="card-avatar">
+                            <div class="avatar-ring">
+                                <i class="fas fa-robot"></i>
+                            </div>
+                        </div>
+                        <div class="card-content">
+                            <div class="card-header">
+                                <span class="card-name">Asistente RAG</span>
+                                <span class="card-time">Ahora</span>
+                            </div>
+                            <div class="card-text">
+                                <p>👋 ¡Hola! Soy <strong>CardChat RAG</strong>, tu asistente con búsqueda semántica.</p>
+                                <p>Puedo responder preguntas basadas en los documentos que has cargado. ¡Empieza a preguntar!</p>
+                                <div class="quick-actions">
+                                    <div class="quick-chip">
+                                        <i class="fas fa-file-pdf"></i>
+                                        <span>Documentos cargados</span>
+                                    </div>
+                                    <div class="quick-chip">
+                                        <i class="fas fa-brain"></i>
+                                        <span>Búsqueda semántica</span>
+                                    </div>
+                                    <div class="quick-chip">
+                                        <i class="fas fa-language"></i>
+                                        <span>LangChain IA</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Indicador de escritura tipo tarjeta -->
+                <div id="typingIndicator" class="typing-card hidden">
+                    <div class="typing-avatar">
+                        <div class="avatar-ring">
+                            <i class="fas fa-robot"></i>
+                        </div>
+                    </div>
+                    <div class="typing-content">
+                        <div class="typing-name">Asistente RAG</div>
+                        <div class="typing-dots">
+                            <span></span><span></span><span></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Input flotante tipo tarjeta -->
+            <div class="input-card glass-card">
+                <div class="input-wrapper">
+                    <div class="input-icon">
+                        <i class="fas fa-comment-dots"></i>
+                    </div>
+                    <textarea 
+                        id="promptInput" 
+                        placeholder="Escribe tu pregunta sobre los documentos..."
+                        rows="1"
+                        aria-label="Mensaje"
+                    ></textarea>
+                    <button id="sendBtn" class="send-action-btn" title="Enviar mensaje">
+                        <i class="fas fa-paper-plane"></i>
+                        <span>Enviar</span>
+                    </button>
+                </div>
+                <div class="input-footer">
+                    <div class="footer-note">
+                        <i class="fas fa-enter"></i>
+                        <span>Enter para enviar · Shift+Enter para nueva línea</span>
+                    </div>
+                    <div class="footer-note">
+                        <i class="fas fa-lock"></i>
+                        <span>Los documentos están precargados</span>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal de información -->
+    <div id="infoModal" class="modal">
+        <div class="modal-content glass-card">
+            <div class="modal-header">
+                <i class="fas fa-info-circle"></i>
+                <h3>Acerca de CardChat RAG</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="info-section">
+                    <i class="fas fa-microchip"></i>
+                    <div>
+                        <h4>Tecnologías utilizadas</h4>
+                        <p>LangChain · ChromaDB · Flask · OpenAI/Gemini</p>
+                    </div>
+                </div>
+                <div class="info-section">
+                    <i class="fas fa-search"></i>
+                    <div>
+                        <h4>Búsqueda semántica</h4>
+                        <p>Embeddings + recuperación vectorial para respuestas precisas</p>
+                    </div>
+                </div>
+                <div class="info-section">
+                    <i class="fas fa-file-alt"></i>
+                    <div>
+                        <h4>Documentos soportados</h4>
+                        <p>PDF, TXT, DOCX - Carga dinámica desde el backend</p>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 

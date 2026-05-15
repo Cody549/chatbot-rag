@@ -1,183 +1,322 @@
 // Configuración
 const API_URL = "http://127.0.0.1:5000/ask";
-const chatMessages = document.getElementById("chatMessages");
-const questionInput = document.getElementById("questionInput");
+const HEALTH_URL = "http://127.0.0.1:5000/health";
+
+// DOM Elements
+const messagesContainer = document.getElementById("messages");
+const promptInput = document.getElementById("promptInput");
 const sendBtn = document.getElementById("sendBtn");
 const clearChatBtn = document.getElementById("clearChatBtn");
-const statusDiv = document.getElementById("status");
+const newChatBtn = document.getElementById("newChatBtn");
+const mobileToggle = document.getElementById("mobileMenuToggle");
+const sidebar = document.getElementById("sidebar");
+const statusDot = document.getElementById("statusDot");
+const statusText = document.getElementById("statusText");
+const typingIndicator = document.getElementById("typingIndicator");
+const historyList = document.getElementById("historyList");
+const settingsBtn = document.getElementById("settingsBtn");
+const infoModal = document.getElementById("infoModal");
+const modalClose = document.querySelector(".modal-close");
 
-// Historial (almacenado en localStorage)
-let conversationHistory = [];
+// Estado
+let currentConversation = [];
+let conversations = [];
+let currentConversationId = null;
+let isWaitingResponse = false;
 
-// Cargar historial guardado
-function loadHistory() {
-  const saved = localStorage.getItem("chatHistory");
+// Cargar conversaciones
+function loadConversations() {
+  const saved = localStorage.getItem("cardchat_rag_conversations");
   if (saved) {
-    conversationHistory = JSON.parse(saved);
-    // Mostrar mensajes guardados (excepto el primero del bot)
-    conversationHistory.forEach((msg) => {
-      if (!(msg.role === "bot" && msg.content.includes("¡Hola!"))) {
-        addMessageToUI(msg.role, msg.content);
-      }
-    });
+    conversations = JSON.parse(saved);
+  }
+  if (conversations.length === 0) {
+    createNewConversation();
+  } else {
+    currentConversationId = conversations[0].id;
+    currentConversation = conversations[0].messages;
+    renderMessages();
+  }
+  renderHistoryList();
+}
+
+// Guardar conversaciones
+function saveConversations() {
+  localStorage.setItem(
+    "cardchat_rag_conversations",
+    JSON.stringify(conversations),
+  );
+}
+
+// Crear nueva conversación
+function createNewConversation() {
+  const newId = Date.now().toString();
+  const newConversation = {
+    id: newId,
+    title: "Nueva conversación",
+    messages: [
+      {
+        role: "assistant",
+        content:
+          "👋 ¡Hola! Soy **CardChat RAG**, tu asistente con búsqueda semántica.\n\nPuedo responder preguntas basadas en los documentos que has cargado. ¡Empieza a preguntar!\n\n---\n\n✅ **Sistema listo** — Escribe tu pregunta sobre el contenido de los documentos.",
+      },
+    ],
+    createdAt: new Date().toISOString(),
+  };
+  conversations.unshift(newConversation);
+  currentConversationId = newId;
+  currentConversation = newConversation.messages;
+  saveConversations();
+  renderMessages();
+  renderHistoryList();
+  updateConversationTitle();
+}
+
+// Actualizar título
+function updateConversationTitle() {
+  const conv = conversations.find((c) => c.id === currentConversationId);
+  if (conv && conv.messages.length > 1) {
+    const firstUserMsg = conv.messages.find((m) => m.role === "user");
+    if (firstUserMsg) {
+      let title = firstUserMsg.content.slice(0, 30);
+      if (firstUserMsg.content.length > 30) title += "...";
+      conv.title = title;
+      saveConversations();
+      renderHistoryList();
+    }
   }
 }
 
-// Guardar historial
-function saveHistory() {
-  localStorage.setItem("chatHistory", JSON.stringify(conversationHistory));
+// Renderizar mensajes
+function renderMessages() {
+  messagesContainer.innerHTML = "";
+  currentConversation.forEach((msg, index) => {
+    const messageDiv = createMessageElement(msg.role, msg.content);
+    messagesContainer.appendChild(messageDiv);
+  });
+  scrollToBottom();
 }
 
-// Agregar mensaje a la UI
-function addMessageToUI(role, content) {
-  const messageDiv = document.createElement("div");
-  messageDiv.className = `message ${role}`;
-  messageDiv.innerHTML = `<div class="message-content">${escapeHtml(content)}</div>`;
-  chatMessages.appendChild(messageDiv);
-  chatMessages.scrollTop = chatMessages.scrollHeight;
+// Crear elemento de mensaje con formato tarjeta
+function createMessageElement(role, content) {
+  const div = document.createElement("div");
+  div.className = `message-card ${role === "user" ? "user-card" : "assistant-card"}`;
+  div.style.animation = `slideIn 0.4s ease`;
+
+  const avatar = document.createElement("div");
+  avatar.className = "card-avatar";
+  avatar.innerHTML =
+    role === "user"
+      ? '<div class="avatar-ring"><i class="fas fa-user"></i></div>'
+      : '<div class="avatar-ring"><i class="fas fa-robot"></i></div>';
+
+  const contentDiv = document.createElement("div");
+  contentDiv.className = "card-content";
+
+  const header = document.createElement("div");
+  header.className = "card-header";
+  header.innerHTML = `
+        <span class="card-name">${role === "user" ? "Tú" : "Asistente RAG"}</span>
+        <span class="card-time">${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+    `;
+
+  const text = document.createElement("div");
+  text.className = "card-text";
+  text.innerHTML = formatMarkdown(content);
+
+  contentDiv.appendChild(header);
+  contentDiv.appendChild(text);
+  div.appendChild(avatar);
+  div.appendChild(contentDiv);
+
+  return div;
 }
 
-// Escapar HTML para evitar XSS
+// Formateo markdown
+function formatMarkdown(text) {
+  return text
+    .replace(/\n/g, "<br>")
+    .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*(.*?)\*/g, "<em>$1</em>")
+    .replace(/`(.*?)`/g, "<code>$1</code>")
+    .replace(/---/g, "<hr>");
+}
+
+// Scroll al fondo
+function scrollToBottom() {
+  const container = document.querySelector(".messages-container");
+  if (container) container.scrollTop = container.scrollHeight;
+}
+
+// Mostrar/ocultar typing
+function showTyping() {
+  typingIndicator.classList.remove("hidden");
+  scrollToBottom();
+}
+
+function hideTyping() {
+  typingIndicator.classList.add("hidden");
+}
+
+// Renderizar historial
+function renderHistoryList() {
+  if (conversations.length === 0) {
+    historyList.innerHTML =
+      '<div class="history-empty"><i class="fas fa-comments"></i><p>No hay conversaciones</p></div>';
+    return;
+  }
+
+  historyList.innerHTML = conversations
+    .map(
+      (conv) => `
+        <div class="history-item ${conv.id === currentConversationId ? "active" : ""}" data-id="${conv.id}">
+            <i class="fas fa-message"></i>
+            <span>${escapeHtml(conv.title)}</span>
+        </div>
+    `,
+    )
+    .join("");
+
+  document.querySelectorAll(".history-item").forEach((el) => {
+    el.addEventListener("click", () => switchConversation(el.dataset.id));
+  });
+}
+
 function escapeHtml(text) {
   const div = document.createElement("div");
   div.textContent = text;
   return div.innerHTML;
 }
 
-// Mostrar estado
-function setStatus(message, isError = false) {
-  statusDiv.textContent = message;
-  statusDiv.className = "status";
-  if (isError) {
-    statusDiv.classList.add("error");
-  } else {
-    statusDiv.classList.add("success");
+// Cambiar conversación
+function switchConversation(id) {
+  const conv = conversations.find((c) => c.id === id);
+  if (conv) {
+    currentConversationId = id;
+    currentConversation = conv.messages;
+    renderMessages();
+    renderHistoryList();
+    if (window.innerWidth <= 768) sidebar.classList.remove("open");
   }
-  setTimeout(() => {
-    if (statusDiv.textContent === message) {
-      statusDiv.textContent = "✅ Listo para preguntar";
-      statusDiv.className = "status";
-    }
-  }, 3000);
 }
 
-// Enviar pregunta al backend
-async function sendQuestion() {
-  const question = questionInput.value.trim();
-  if (!question) {
-    setStatus("❌ Escribe una pregunta antes de enviar", true);
-    return;
-  }
+// Enviar mensaje
+async function sendMessage() {
+  const question = promptInput.value.trim();
+  if (!question || isWaitingResponse) return;
 
-  // Deshabilitar botón y mostrar loading
+  currentConversation.push({ role: "user", content: question });
+  saveConversations();
+  renderMessages();
+  updateConversationTitle();
+
+  promptInput.value = "";
+  promptInput.style.height = "auto";
+
+  isWaitingResponse = true;
   sendBtn.disabled = true;
-  sendBtn.textContent = "⏳ Enviando...";
-  setStatus("🔍 Procesando tu pregunta...");
-
-  // Mostrar pregunta del usuario en UI
-  addMessageToUI("user", question);
-
-  // Guardar en historial
-  conversationHistory.push({ role: "user", content: question });
-  saveHistory();
-
-  // Limpiar input
-  questionInput.value = "";
+  showTyping();
 
   try {
     const response = await fetch(API_URL, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question: question }),
     });
 
-    if (!response.ok) {
-      throw new Error(`Error HTTP: ${response.status}`);
-    }
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
     const data = await response.json();
+    const answer = data.answer || "Lo siento, no pude generar una respuesta.";
 
-    if (data.answer) {
-      // Mostrar respuesta del bot
-      addMessageToUI("bot", data.answer);
+    currentConversation.push({ role: "assistant", content: answer });
+    saveConversations();
+    renderMessages();
+    updateConversationTitle();
 
-      // Guardar en historial
-      conversationHistory.push({ role: "bot", content: data.answer });
-      saveHistory();
-
-      setStatus("✅ Respuesta recibida");
-    } else {
-      throw new Error('Respuesta del servidor sin campo "answer"');
-    }
+    updateStatus("connected", "Conectado");
   } catch (error) {
     console.error("Error:", error);
-    let errorMsg = "❌ Error al conectar con el servidor. ";
-
-    if (
-      error.message.includes("Failed to fetch") ||
-      error.message.includes("NetworkError")
-    ) {
-      errorMsg += "¿Está corriendo el servidor Flask en http://127.0.0.1:5000?";
-    } else {
-      errorMsg += error.message;
-    }
-
-    addMessageToUI("bot", errorMsg);
-    conversationHistory.push({ role: "bot", content: errorMsg });
-    saveHistory();
-    setStatus("❌ Error de conexión", true);
+    const errorMsg =
+      "❌ **Error de conexión**\n\nNo se pudo conectar con el servidor Flask. Asegúrate de que esté corriendo en `http://127.0.0.1:5000` y que los documentos estén cargados.";
+    currentConversation.push({ role: "assistant", content: errorMsg });
+    saveConversations();
+    renderMessages();
+    updateStatus("disconnected", "Desconectado");
   } finally {
+    isWaitingResponse = false;
     sendBtn.disabled = false;
-    sendBtn.textContent = "📤 Enviar";
-    questionInput.focus();
+    hideTyping();
+    promptInput.focus();
   }
 }
 
-// Limpiar historial
-function clearHistory() {
-  conversationHistory = [];
-  saveHistory();
-
-  // Limpiar UI pero dejar mensaje inicial
-  chatMessages.innerHTML = `
-        <div class="message bot">
-            <div class="message-content">
-                👋 ¡Hola! Soy tu asistente. Puedo responder preguntas basadas en los documentos que has cargado.
-            </div>
-        </div>
-    `;
-
-  setStatus("🗑️ Historial limpiado");
+// Limpiar conversación actual
+function clearCurrentConversation() {
+  currentConversation = [
+    {
+      role: "assistant",
+      content:
+        "🧹 **Conversación reiniciada**\n\nPuedes hacerme nuevas preguntas sobre los documentos cargados.",
+    },
+  ];
+  const convIndex = conversations.findIndex(
+    (c) => c.id === currentConversationId,
+  );
+  if (convIndex !== -1) {
+    conversations[convIndex].messages = currentConversation;
+    saveConversations();
+  }
+  renderMessages();
 }
 
+// Verificar salud
+async function checkHealth() {
+  try {
+    const response = await fetch(HEALTH_URL);
+    if (response.ok) {
+      updateStatus("connected", "Conectado");
+    } else {
+      updateStatus("disconnected", "Error");
+    }
+  } catch (error) {
+    updateStatus("disconnected", "Desconectado");
+  }
+}
+
+function updateStatus(status, text) {
+  statusDot.className = "status-dot";
+  if (status === "connected") statusDot.classList.add("connected");
+  else if (status === "disconnected") statusDot.classList.add("disconnected");
+  statusText.textContent = text;
+}
+
+// Auto-resize textarea
+promptInput.addEventListener("input", function () {
+  this.style.height = "auto";
+  this.style.height = Math.min(this.scrollHeight, 120) + "px";
+});
+
 // Eventos
-sendBtn.addEventListener("click", sendQuestion);
-clearChatBtn.addEventListener("click", clearHistory);
-questionInput.addEventListener("keypress", (e) => {
+sendBtn.addEventListener("click", sendMessage);
+clearChatBtn.addEventListener("click", clearCurrentConversation);
+newChatBtn.addEventListener("click", createNewConversation);
+mobileToggle.addEventListener("click", () => sidebar.classList.toggle("open"));
+settingsBtn.addEventListener("click", () => infoModal.classList.add("show"));
+modalClose.addEventListener("click", () => infoModal.classList.remove("show"));
+infoModal.addEventListener("click", (e) => {
+  if (e.target === infoModal) infoModal.classList.remove("show");
+});
+
+promptInput.addEventListener("keypress", (e) => {
   if (e.key === "Enter" && !e.shiftKey) {
     e.preventDefault();
-    sendQuestion();
+    sendMessage();
   }
 });
 
 // Inicializar
-loadHistory();
-questionInput.focus();
-
-// Verificar salud del backend al cargar
-async function checkHealth() {
-  try {
-    const response = await fetch("http://127.0.0.1:5000/health");
-    if (response.ok) {
-      setStatus("✅ Conectado al backend");
-    } else {
-      setStatus("⚠️ Backend responde pero con error", true);
-    }
-  } catch (error) {
-    setStatus("⚠️ Backend no disponible. Ejecuta: python app/main.py", true);
-  }
-}
-
-setTimeout(checkHealth, 1000);
+loadConversations();
+checkHealth();
+setInterval(checkHealth, 30000);
+promptInput.focus();
