@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.Python
+env/
+venv/
+.venv/
+*.egg-info/
+dist/
+build/
+
+# Variables de entorno
+.env
+*.key
+*.pem
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Base de datos vectorial (si se genera localmente)
+chroma_db/
+faiss_index/
+
+# Notebooks (el .ipynb sí se sube, pero no checkpoints)
+.ipynb_checkpoints/
+
+# Flask
+instance/

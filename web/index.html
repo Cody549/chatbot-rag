@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Chatbot RAG - Consulta tus documentos</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">
+            <h1>📄 Chatbot RAG</h1>
+            <p>Pregunta sobre tus documentos</p>
+            <button id="clearChatBtn" class="clear-btn">🗑️ Limpiar historial</button>
+        </div>
+
+        <div class="chat-messages" id="chatMessages">
+            <div class="message bot">
+                <div class="message-content">
+                    👋 ¡Hola! Soy tu asistente. Puedo responder preguntas basadas en los documentos que has cargado.
+                </div>
+            </div>
+        </div>
+
+        <div class="chat-input-container">
+            <textarea 
+                id="questionInput" 
+                placeholder="Escribe tu pregunta aquí..." 
+                rows="2"
+                aria-label="Pregunta"
+            ></textarea>
+            <button id="sendBtn" class="send-btn">
+                📤 Enviar
+            </button>
+        </div>
+
+        <div class="status" id="status">
+            ✅ Listo para preguntar
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
