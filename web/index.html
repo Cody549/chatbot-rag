@@ -28,6 +28,25 @@
                 </button>
             </div>
 
+            <!-- SECCIÓN DE CARGA DE DOCUMENTOS (OBLIGATORIA) -->
+            <div class="upload-section">
+                <div class="upload-header">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                    <span>Subir documentos</span>
+                </div>
+                <label for="fileUpload" class="upload-btn">
+                    <i class="fas fa-folder-open"></i>
+                    <span>Seleccionar archivos</span>
+                </label>
+                <input type="file" id="fileUpload" accept=".pdf,.txt,.docx" style="display:none" multiple>
+                <div id="uploadStatus" class="upload-status"></div>
+                <div id="fileList" class="file-list"></div>
+                <button id="reloadDocsBtn" class="reload-docs-btn">
+                    <i class="fas fa-sync-alt"></i>
+                    <span>Recargar documentos</span>
+                </button>
+            </div>
+
             <div class="sidebar-history">
                 <div class="history-header">
                     <i class="fas fa-history"></i>
@@ -69,7 +88,7 @@
                     </div>
                     <div class="doc-badge">
                         <i class="fas fa-file-alt"></i>
-                        <span>Documentos cargados</span>
+                        <span id="docCount">0 documentos</span>
                     </div>
                 </div>
                 <div class="header-right">
@@ -99,11 +118,12 @@
                             </div>
                             <div class="card-text">
                                 <p>👋 ¡Hola! Soy <strong>CardChat RAG</strong>, tu asistente con búsqueda semántica.</p>
-                                <p>Puedo responder preguntas basadas en los documentos que has cargado. ¡Empieza a preguntar!</p>
+                                <p>📄 <strong>Sube tus documentos</strong> (PDF, TXT, DOCX) usando el botón en el menú lateral.</p>
+                                <p>Luego podré responder preguntas basadas en su contenido. ¡Empieza a subir archivos!</p>
                                 <div class="quick-actions">
                                     <div class="quick-chip">
                                         <i class="fas fa-file-pdf"></i>
-                                        <span>Documentos cargados</span>
+                                        <span>PDF, TXT, DOCX</span>
                                     </div>
                                     <div class="quick-chip">
                                         <i class="fas fa-brain"></i>
@@ -111,7 +131,7 @@
                                     </div>
                                     <div class="quick-chip">
                                         <i class="fas fa-language"></i>
-                                        <span>LangChain IA</span>
+                                        <span>LangChain + Gemini</span>
                                     </div>
                                 </div>
                             </div>
@@ -158,8 +178,8 @@
                         <span>Enter para enviar · Shift+Enter para nueva línea</span>
                     </div>
                     <div class="footer-note">
-                        <i class="fas fa-lock"></i>
-                        <span>Los documentos están precargados</span>
+                        <i class="fas fa-cloud-upload-alt"></i>
+                        <span>Sube documentos desde el menú lateral</span>
                     </div>
                 </div>
             </div>
@@ -179,7 +199,7 @@
                     <i class="fas fa-microchip"></i>
                     <div>
                         <h4>Tecnologías utilizadas</h4>
-                        <p>LangChain · ChromaDB · Flask · OpenAI/Gemini</p>
+                        <p>LangChain · ChromaDB · Flask · Google Gemini</p>
                     </div>
                 </div>
                 <div class="info-section">
@@ -193,7 +213,14 @@
                     <i class="fas fa-file-alt"></i>
                     <div>
                         <h4>Documentos soportados</h4>
-                        <p>PDF, TXT, DOCX - Carga dinámica desde el backend</p>
+                        <p>PDF, TXT, DOCX - Carga dinámica desde la interfaz web</p>
+                    </div>
+                </div>
+                <div class="info-section">
+                    <i class="fas fa-comments"></i>
+                    <div>
+                        <h4>Memoria conversacional</h4>
+                        <p>El chatbot recuerda el contexto de la conversación</p>
                     </div>
                 </div>
             </div>

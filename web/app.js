@@ -1,6 +1,8 @@
 // Configuración
 const API_URL = "http://127.0.0.1:5000/ask";
 const HEALTH_URL = "http://127.0.0.1:5000/health";
+const UPLOAD_URL = "http://127.0.0.1:5000/upload";
+const RELOAD_URL = "http://127.0.0.1:5000/reload";
 
 // DOM Elements
 const messagesContainer = document.getElementById("messages");
@@ -17,6 +19,13 @@ const historyList = document.getElementById("historyList");
 const settingsBtn = document.getElementById("settingsBtn");
 const infoModal = document.getElementById("infoModal");
 const modalClose = document.querySelector(".modal-close");
+const docCountSpan = document.getElementById("docCount");
+
+// Elementos de carga de documentos
+const fileInput = document.getElementById("fileUpload");
+const uploadStatus = document.getElementById("uploadStatus");
+const fileList = document.getElementById("fileList");
+const reloadDocsBtn = document.getElementById("reloadDocsBtn");
 
 // Estado
 let currentConversation = [];
@@ -27,6 +36,125 @@ let isWaitingResponse = false;
 // Variables para confirmación de eliminación
 let pendingDeleteId = null;
 let confirmToast = null;
+
+// ============================================
+// FUNCIONES DE CARGA DE DOCUMENTOS
+// ============================================
+
+// Configurar botón de subida
+document.querySelector(".upload-btn")?.addEventListener("click", () => {
+  fileInput.click();
+});
+
+// Subir archivos
+if (fileInput) {
+  fileInput.addEventListener("change", async (e) => {
+    const files = e.target.files;
+    if (files.length === 0) return;
+
+    uploadStatus.textContent = `📤 Subiendo ${files.length} archivo(s)...`;
+    uploadStatus.style.color = "#f59e0b";
+
+    const formData = new FormData();
+    for (let file of files) {
+      formData.append("files", file);
+    }
+
+    try {
+      const response = await fetch(UPLOAD_URL, {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        uploadStatus.textContent = `✅ ${data.message}`;
+        uploadStatus.style.color = "#10b981";
+        updateFileList();
+        showNotification("Documentos cargados correctamente", "success");
+        setTimeout(() => {
+          uploadStatus.textContent = "";
+        }, 3000);
+      } else {
+        uploadStatus.textContent = `❌ ${data.error}`;
+        uploadStatus.style.color = "#ef4444";
+      }
+    } catch (error) {
+      uploadStatus.textContent = `❌ Error de conexión`;
+      uploadStatus.style.color = "#ef4444";
+    }
+
+    fileInput.value = "";
+  });
+}
+
+// Recargar documentos
+if (reloadDocsBtn) {
+  reloadDocsBtn.addEventListener("click", async () => {
+    uploadStatus.textContent = "🔄 Recargando documentos...";
+    uploadStatus.style.color = "#f59e0b";
+
+    try {
+      const response = await fetch(RELOAD_URL, { method: "POST" });
+      const data = await response.json();
+
+      if (data.success) {
+        uploadStatus.textContent = "✅ Documentos recargados";
+        uploadStatus.style.color = "#10b981";
+        updateFileList();
+        setTimeout(() => {
+          uploadStatus.textContent = "";
+        }, 3000);
+      } else {
+        uploadStatus.textContent = "❌ Error al recargar";
+        uploadStatus.style.color = "#ef4444";
+      }
+    } catch (error) {
+      uploadStatus.textContent = "❌ Error de conexión";
+      uploadStatus.style.color = "#ef4444";
+    }
+  });
+}
+
+// Actualizar lista de archivos
+async function updateFileList() {
+  try {
+    const response = await fetch("http://127.0.0.1:5000/files");
+    if (response.ok) {
+      const data = await response.json();
+      if (fileList) {
+        if (data.files && data.files.length > 0) {
+          fileList.innerHTML = data.files
+            .map(
+              (file) => `
+                        <div class="file-item">
+                            <i class="fas fa-file-alt"></i>
+                            <span>${escapeHtml(file)}</span>
+                        </div>
+                    `,
+            )
+            .join("");
+          if (docCountSpan) {
+            docCountSpan.textContent = `${data.files.length} documentos`;
+          }
+        } else {
+          fileList.innerHTML =
+            '<div class="file-item"><i class="fas fa-info-circle"></i><span>Sin documentos</span></div>';
+          if (docCountSpan) {
+            docCountSpan.textContent = "0 documentos";
+          }
+        }
+      }
+    }
+  } catch (error) {
+    console.error("Error al obtener lista de archivos:", error);
+  }
+}
+
+// ============================================
+// FUNCIONES DEL CHAT
+// ============================================
 
 // Cargar conversaciones desde localStorage
 function loadConversations() {
@@ -62,7 +190,7 @@ function createNewConversation() {
       {
         role: "assistant",
         content:
-          "👋 ¡Hola! Soy **CardChat RAG**, tu asistente con búsqueda semántica.\n\nPuedo responder preguntas basadas en los documentos que has cargado. ¡Empieza a preguntar!\n\n---\n\n✅ **Sistema listo** — Escribe tu pregunta sobre el contenido de los documentos.",
+          "👋 ¡Hola! Soy **CardChat RAG**, tu asistente con búsqueda semántica.\n\n📄 **Sube tus documentos** (PDF, TXT, DOCX) usando el botón en el menú lateral.\n\nLuego podré responder preguntas basadas en su contenido. ¡Empieza a subir archivos!",
       },
     ],
     createdAt: new Date().toISOString(),
@@ -93,18 +221,14 @@ function updateConversationTitle() {
 
 // Eliminar conversación
 function deleteConversation(convId) {
-  // Encontrar la conversación a eliminar
   const convToDelete = conversations.find((c) => c.id === convId);
   if (!convToDelete) return;
 
-  // Eliminar del array
   conversations = conversations.filter((c) => c.id !== convId);
 
-  // Si no quedan conversaciones, crear una nueva
   if (conversations.length === 0) {
     createNewConversation();
   } else {
-    // Si la conversación eliminada era la actual, cambiar a la primera disponible
     if (currentConversationId === convId) {
       currentConversationId = conversations[0].id;
       currentConversation = conversations[0].messages;
@@ -114,14 +238,11 @@ function deleteConversation(convId) {
 
   saveConversations();
   renderHistoryList();
-
-  // Mostrar notificación de éxito
   showNotification("🗑️ Conversación eliminada", "success");
 }
 
 // Mostrar confirmación antes de eliminar
 function showDeleteConfirm(convId, convTitle) {
-  // Remover toast existente si hay
   if (confirmToast) {
     confirmToast.remove();
   }
@@ -135,7 +256,6 @@ function showDeleteConfirm(convId, convTitle) {
     `;
   document.body.appendChild(confirmToast);
 
-  // Eventos
   confirmToast.querySelector(".confirm-yes").onclick = () => {
     deleteConversation(convId);
     confirmToast.remove();
@@ -149,7 +269,6 @@ function showDeleteConfirm(convId, convTitle) {
     pendingDeleteId = null;
   };
 
-  // Auto cerrar después de 5 segundos
   setTimeout(() => {
     if (confirmToast) {
       confirmToast.remove();
@@ -178,7 +297,7 @@ function renderMessages() {
   messagesContainer.innerHTML = "";
   if (!currentConversation) return;
 
-  currentConversation.forEach((msg, index) => {
+  currentConversation.forEach((msg) => {
     const messageDiv = createMessageElement(msg.role, msg.content);
     messagesContainer.appendChild(messageDiv);
   });
@@ -272,7 +391,6 @@ function renderHistoryList() {
     )
     .join("");
 
-  // Eventos para hacer clic en la conversación (cambiar de chat)
   document.querySelectorAll(".history-item").forEach((el) => {
     el.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -281,7 +399,6 @@ function renderHistoryList() {
     });
   });
 
-  // Eventos para botones de eliminar
   document.querySelectorAll(".delete-conv-btn").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -315,17 +432,14 @@ async function sendMessage() {
   const question = promptInput.value.trim();
   if (!question || isWaitingResponse) return;
 
-  // Agregar mensaje del usuario
   currentConversation.push({ role: "user", content: question });
   saveConversations();
   renderMessages();
   updateConversationTitle();
 
-  // Limpiar input
   promptInput.value = "";
   promptInput.style.height = "auto";
 
-  // Deshabilitar botón
   isWaitingResponse = true;
   sendBtn.disabled = true;
   showTyping();
@@ -342,7 +456,6 @@ async function sendMessage() {
     const data = await response.json();
     const answer = data.answer || "Lo siento, no pude generar una respuesta.";
 
-    // Agregar respuesta del asistente
     currentConversation.push({ role: "assistant", content: answer });
     saveConversations();
     renderMessages();
@@ -352,7 +465,7 @@ async function sendMessage() {
   } catch (error) {
     console.error("Error:", error);
     const errorMsg =
-      "❌ **Error de conexión**\n\nNo se pudo conectar con el servidor Flask. Asegúrate de que esté corriendo en `http://127.0.0.1:5000`.";
+      "❌ **Error de conexión**\n\nNo se pudo conectar con el servidor Flask. Asegúrate de que esté corriendo en `http://127.0.0.1:5000` y que hayas subido documentos.";
     currentConversation.push({ role: "assistant", content: errorMsg });
     saveConversations();
     renderMessages();
@@ -365,7 +478,7 @@ async function sendMessage() {
   }
 }
 
-// Limpiar conversación actual (solo mensajes, no eliminar el chat)
+// Limpiar conversación actual
 function clearCurrentConversation() {
   currentConversation = [
     {
@@ -391,6 +504,7 @@ async function checkHealth() {
     const response = await fetch(HEALTH_URL);
     if (response.ok) {
       updateStatus("connected", "Conectado");
+      updateFileList();
     } else {
       updateStatus("disconnected", "Error");
     }
@@ -449,4 +563,5 @@ if (promptInput) {
 loadConversations();
 checkHealth();
 setInterval(checkHealth, 30000);
+setInterval(updateFileList, 10000);
 if (promptInput) promptInput.focus();
