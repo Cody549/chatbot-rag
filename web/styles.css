@@ -703,3 +703,247 @@ textarea::placeholder {
         align-items: center;
     }
 }
+
+/* ========== HISTORIAL MODERNO ========== */
+.sidebar-history {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+}
+
+.history-header {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* Wrapper del item */
+.history-item-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+    border-radius: 12px;
+    transition: all 0.2s ease;
+}
+
+.history-item-wrapper:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+/* Item principal */
+.history-item {
+    flex: 1;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text-secondary);
+    background: transparent;
+    border: none;
+}
+
+.history-item i {
+    font-size: 14px;
+    color: var(--text-muted);
+    transition: color 0.2s;
+}
+
+.history-item span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.history-item:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-primary);
+}
+
+.history-item:hover i {
+    color: var(--accent-secondary);
+}
+
+.history-item.active {
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(139, 92, 246, 0.1));
+    color: var(--text-primary);
+}
+
+.history-item.active i {
+    color: var(--accent-primary);
+}
+
+/* Botón eliminar elegante */
+.delete-conv-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    color: var(--text-muted);
+    opacity: 0;
+    visibility: hidden;
+    font-size: 12px;
+}
+
+.history-item-wrapper:hover .delete-conv-btn {
+    opacity: 0.5;
+    visibility: visible;
+}
+
+.delete-conv-btn:hover {
+    opacity: 1 !important;
+    background: rgba(239, 68, 68, 0.15);
+    color: #f87171;
+    transform: scale(1.05);
+}
+
+.delete-conv-btn:active {
+    transform: scale(0.95);
+}
+
+/* Eliminar conversación activa más sutil */
+.history-item-wrapper .delete-conv-btn {
+    opacity: 0;
+}
+
+/* Mostrar siempre en hover */
+.history-item-wrapper:hover .delete-conv-btn {
+    opacity: 0.6;
+}
+
+/* ========== TOAST DE CONFIRMACIÓN ELEGANTE ========== */
+.confirm-toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(25, 25, 35, 0.98);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 20px;
+    padding: 14px 24px;
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    z-index: 200;
+    animation: fadeInUp 0.25s ease;
+    box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.3);
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+    }
+}
+
+.confirm-toast p {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.confirm-toast p strong {
+    color: #f87171;
+    font-weight: 600;
+}
+
+.confirm-toast button {
+    padding: 6px 18px;
+    border-radius: 40px;
+    border: none;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    transition: all 0.2s;
+}
+
+.confirm-toast .confirm-yes {
+    background: linear-gradient(135deg, #ef4444, #dc2626);
+    color: white;
+    box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3);
+}
+
+.confirm-toast .confirm-yes:hover {
+    transform: scale(1.02);
+    box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4);
+}
+
+.confirm-toast .confirm-no {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--text-secondary);
+}
+
+.confirm-toast .confirm-no:hover {
+    background: rgba(255, 255, 255, 0.2);
+    color: white;
+}
+
+/* Notificación simple */
+.notification-toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(30, 30, 40, 0.98);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 40px;
+    padding: 10px 20px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-primary);
+    z-index: 200;
+    animation: fadeInUp 0.25s ease;
+    white-space: nowrap;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .delete-conv-btn {
+        opacity: 0.4 !important;
+        visibility: visible !important;
+    }
+    
+    .confirm-toast {
+        width: 90%;
+        white-space: normal;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px;
+    }
+    
+    .notification-toast {
+        white-space: normal;
+        text-align: center;
+        max-width: 90%;
+    }
+}

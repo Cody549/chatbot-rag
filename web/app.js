@@ -24,7 +24,11 @@ let conversations = [];
 let currentConversationId = null;
 let isWaitingResponse = false;
 
-// Cargar conversaciones
+// Variables para confirmación de eliminación
+let pendingDeleteId = null;
+let confirmToast = null;
+
+// Cargar conversaciones desde localStorage
 function loadConversations() {
   const saved = localStorage.getItem("cardchat_rag_conversations");
   if (saved) {
@@ -40,7 +44,7 @@ function loadConversations() {
   renderHistoryList();
 }
 
-// Guardar conversaciones
+// Guardar conversaciones en localStorage
 function saveConversations() {
   localStorage.setItem(
     "cardchat_rag_conversations",
@@ -72,7 +76,7 @@ function createNewConversation() {
   updateConversationTitle();
 }
 
-// Actualizar título
+// Actualizar título de conversación
 function updateConversationTitle() {
   const conv = conversations.find((c) => c.id === currentConversationId);
   if (conv && conv.messages.length > 1) {
@@ -87,9 +91,93 @@ function updateConversationTitle() {
   }
 }
 
+// Eliminar conversación
+function deleteConversation(convId) {
+  // Encontrar la conversación a eliminar
+  const convToDelete = conversations.find((c) => c.id === convId);
+  if (!convToDelete) return;
+
+  // Eliminar del array
+  conversations = conversations.filter((c) => c.id !== convId);
+
+  // Si no quedan conversaciones, crear una nueva
+  if (conversations.length === 0) {
+    createNewConversation();
+  } else {
+    // Si la conversación eliminada era la actual, cambiar a la primera disponible
+    if (currentConversationId === convId) {
+      currentConversationId = conversations[0].id;
+      currentConversation = conversations[0].messages;
+      renderMessages();
+    }
+  }
+
+  saveConversations();
+  renderHistoryList();
+
+  // Mostrar notificación de éxito
+  showNotification("🗑️ Conversación eliminada", "success");
+}
+
+// Mostrar confirmación antes de eliminar
+function showDeleteConfirm(convId, convTitle) {
+  // Remover toast existente si hay
+  if (confirmToast) {
+    confirmToast.remove();
+  }
+
+  confirmToast = document.createElement("div");
+  confirmToast.className = "confirm-toast";
+  confirmToast.innerHTML = `
+        <p>¿Eliminar "<strong>${escapeHtml(convTitle)}</strong>"?</p>
+        <button class="confirm-yes">Eliminar</button>
+        <button class="confirm-no">Cancelar</button>
+    `;
+  document.body.appendChild(confirmToast);
+
+  // Eventos
+  confirmToast.querySelector(".confirm-yes").onclick = () => {
+    deleteConversation(convId);
+    confirmToast.remove();
+    confirmToast = null;
+    pendingDeleteId = null;
+  };
+
+  confirmToast.querySelector(".confirm-no").onclick = () => {
+    confirmToast.remove();
+    confirmToast = null;
+    pendingDeleteId = null;
+  };
+
+  // Auto cerrar después de 5 segundos
+  setTimeout(() => {
+    if (confirmToast) {
+      confirmToast.remove();
+      confirmToast = null;
+    }
+  }, 5000);
+}
+
+// Mostrar notificación simple
+function showNotification(message, type = "info") {
+  const notification = document.createElement("div");
+  notification.className = `confirm-toast`;
+  notification.style.background =
+    type === "success" ? "rgba(16, 185, 129, 0.9)" : "rgba(0, 0, 0, 0.9)";
+  notification.innerHTML = `<p>${message}</p>`;
+  document.body.appendChild(notification);
+
+  setTimeout(() => {
+    notification.remove();
+  }, 2000);
+}
+
 // Renderizar mensajes
 function renderMessages() {
+  if (!messagesContainer) return;
   messagesContainer.innerHTML = "";
+  if (!currentConversation) return;
+
   currentConversation.forEach((msg, index) => {
     const messageDiv = createMessageElement(msg.role, msg.content);
     messagesContainer.appendChild(messageDiv);
@@ -97,7 +185,7 @@ function renderMessages() {
   scrollToBottom();
 }
 
-// Crear elemento de mensaje con formato tarjeta
+// Crear elemento de mensaje
 function createMessageElement(role, content) {
   const div = document.createElement("div");
   div.className = `message-card ${role === "user" ? "user-card" : "assistant-card"}`;
@@ -150,16 +238,18 @@ function scrollToBottom() {
 
 // Mostrar/ocultar typing
 function showTyping() {
-  typingIndicator.classList.remove("hidden");
+  if (typingIndicator) typingIndicator.classList.remove("hidden");
   scrollToBottom();
 }
 
 function hideTyping() {
-  typingIndicator.classList.add("hidden");
+  if (typingIndicator) typingIndicator.classList.add("hidden");
 }
 
-// Renderizar historial
+// Renderizar historial con botón de eliminar
 function renderHistoryList() {
+  if (!historyList) return;
+
   if (conversations.length === 0) {
     historyList.innerHTML =
       '<div class="history-empty"><i class="fas fa-comments"></i><p>No hay conversaciones</p></div>';
@@ -169,16 +259,36 @@ function renderHistoryList() {
   historyList.innerHTML = conversations
     .map(
       (conv) => `
-        <div class="history-item ${conv.id === currentConversationId ? "active" : ""}" data-id="${conv.id}">
-            <i class="fas fa-message"></i>
-            <span>${escapeHtml(conv.title)}</span>
+        <div class="history-item-wrapper" data-id="${conv.id}">
+            <div class="history-item ${conv.id === currentConversationId ? "active" : ""}" data-id="${conv.id}">
+                <i class="fas fa-message"></i>
+                <span>${escapeHtml(conv.title)}</span>
+            </div>
+            <button class="delete-conv-btn" data-id="${conv.id}" data-title="${escapeHtml(conv.title)}" title="Eliminar conversación">
+                <i class="fas fa-trash-alt"></i>
+            </button>
         </div>
     `,
     )
     .join("");
 
+  // Eventos para hacer clic en la conversación (cambiar de chat)
   document.querySelectorAll(".history-item").forEach((el) => {
-    el.addEventListener("click", () => switchConversation(el.dataset.id));
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const id = el.dataset.id;
+      switchConversation(id);
+    });
+  });
+
+  // Eventos para botones de eliminar
+  document.querySelectorAll(".delete-conv-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.id;
+      const title = btn.dataset.title;
+      showDeleteConfirm(id, title);
+    });
   });
 }
 
@@ -188,7 +298,7 @@ function escapeHtml(text) {
   return div.innerHTML;
 }
 
-// Cambiar conversación
+// Cambiar de conversación
 function switchConversation(id) {
   const conv = conversations.find((c) => c.id === id);
   if (conv) {
@@ -205,14 +315,17 @@ async function sendMessage() {
   const question = promptInput.value.trim();
   if (!question || isWaitingResponse) return;
 
+  // Agregar mensaje del usuario
   currentConversation.push({ role: "user", content: question });
   saveConversations();
   renderMessages();
   updateConversationTitle();
 
+  // Limpiar input
   promptInput.value = "";
   promptInput.style.height = "auto";
 
+  // Deshabilitar botón
   isWaitingResponse = true;
   sendBtn.disabled = true;
   showTyping();
@@ -229,6 +342,7 @@ async function sendMessage() {
     const data = await response.json();
     const answer = data.answer || "Lo siento, no pude generar una respuesta.";
 
+    // Agregar respuesta del asistente
     currentConversation.push({ role: "assistant", content: answer });
     saveConversations();
     renderMessages();
@@ -238,7 +352,7 @@ async function sendMessage() {
   } catch (error) {
     console.error("Error:", error);
     const errorMsg =
-      "❌ **Error de conexión**\n\nNo se pudo conectar con el servidor Flask. Asegúrate de que esté corriendo en `http://127.0.0.1:5000` y que los documentos estén cargados.";
+      "❌ **Error de conexión**\n\nNo se pudo conectar con el servidor Flask. Asegúrate de que esté corriendo en `http://127.0.0.1:5000`.";
     currentConversation.push({ role: "assistant", content: errorMsg });
     saveConversations();
     renderMessages();
@@ -251,7 +365,7 @@ async function sendMessage() {
   }
 }
 
-// Limpiar conversación actual
+// Limpiar conversación actual (solo mensajes, no eliminar el chat)
 function clearCurrentConversation() {
   currentConversation = [
     {
@@ -268,9 +382,10 @@ function clearCurrentConversation() {
     saveConversations();
   }
   renderMessages();
+  showNotification("🧹 Conversación limpiada", "success");
 }
 
-// Verificar salud
+// Verificar salud del backend
 async function checkHealth() {
   try {
     const response = await fetch(HEALTH_URL);
@@ -285,38 +400,53 @@ async function checkHealth() {
 }
 
 function updateStatus(status, text) {
-  statusDot.className = "status-dot";
-  if (status === "connected") statusDot.classList.add("connected");
-  else if (status === "disconnected") statusDot.classList.add("disconnected");
-  statusText.textContent = text;
+  if (statusDot) {
+    statusDot.className = "status-dot";
+    if (status === "connected") statusDot.classList.add("connected");
+    else if (status === "disconnected") statusDot.classList.add("disconnected");
+  }
+  if (statusText) statusText.textContent = text;
 }
 
 // Auto-resize textarea
-promptInput.addEventListener("input", function () {
-  this.style.height = "auto";
-  this.style.height = Math.min(this.scrollHeight, 120) + "px";
-});
+if (promptInput) {
+  promptInput.addEventListener("input", function () {
+    this.style.height = "auto";
+    this.style.height = Math.min(this.scrollHeight, 120) + "px";
+  });
+}
 
 // Eventos
-sendBtn.addEventListener("click", sendMessage);
-clearChatBtn.addEventListener("click", clearCurrentConversation);
-newChatBtn.addEventListener("click", createNewConversation);
-mobileToggle.addEventListener("click", () => sidebar.classList.toggle("open"));
-settingsBtn.addEventListener("click", () => infoModal.classList.add("show"));
-modalClose.addEventListener("click", () => infoModal.classList.remove("show"));
-infoModal.addEventListener("click", (e) => {
-  if (e.target === infoModal) infoModal.classList.remove("show");
-});
+if (sendBtn) sendBtn.addEventListener("click", sendMessage);
+if (clearChatBtn)
+  clearChatBtn.addEventListener("click", clearCurrentConversation);
+if (newChatBtn) newChatBtn.addEventListener("click", createNewConversation);
+if (mobileToggle)
+  mobileToggle.addEventListener("click", () =>
+    sidebar.classList.toggle("open"),
+  );
+if (settingsBtn)
+  settingsBtn.addEventListener("click", () => infoModal.classList.add("show"));
+if (modalClose)
+  modalClose.addEventListener("click", () =>
+    infoModal.classList.remove("show"),
+  );
+if (infoModal)
+  infoModal.addEventListener("click", (e) => {
+    if (e.target === infoModal) infoModal.classList.remove("show");
+  });
 
-promptInput.addEventListener("keypress", (e) => {
-  if (e.key === "Enter" && !e.shiftKey) {
-    e.preventDefault();
-    sendMessage();
-  }
-});
+if (promptInput) {
+  promptInput.addEventListener("keypress", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+}
 
 // Inicializar
 loadConversations();
 checkHealth();
 setInterval(checkHealth, 30000);
-promptInput.focus();
+if (promptInput) promptInput.focus();
